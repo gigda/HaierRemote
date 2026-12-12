@@ -263,6 +263,13 @@ class MainActivity : Activity() {
             )
         )
 
+        root.addView(
+            row(
+                68,
+                mkBtn("הדלק את הטלוויזיה (ברשת)", cRed, size = 20f) { wake() }
+            )
+        )
+
         // ── השלט ──
         root.addView(
             row(
