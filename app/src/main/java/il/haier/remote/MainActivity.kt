@@ -262,6 +262,15 @@ class MainActivity : Activity() {
             )
         )
 
+        root.addView(
+            row(
+                40,
+                mkBtn("הדלק (WAKEUP)", 0xFF2E7D32.toInt(), size = 11f) { sendKey(KeyEvent.KEYCODE_WAKEUP) },
+                mkBtn("כבה (SLEEP)", 0xFF8D3B3B.toInt(), size = 11f) { sendKey(KeyEvent.KEYCODE_SLEEP) },
+                mkBtn("הדלק ברשת (WoL)", 0xFF455A64.toInt(), size = 11f) { wake() }
+            )
+        )
+
         // ── השלט ──
         root.addView(
             row(
