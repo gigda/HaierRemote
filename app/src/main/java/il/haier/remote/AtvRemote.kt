@@ -1,19 +1,20 @@
 package il.haier.remote
 
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
+import java.io.File
 import java.io.InputStream
 import java.math.BigInteger
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.security.KeyFactory
 import java.security.KeyPairGenerator
-import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.Principal
 import java.security.PrivateKey
+import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.security.spec.PKCS8EncodedKeySpec
 import java.security.interfaces.RSAPublicKey
 import java.util.Date
 import java.util.concurrent.Executors
@@ -23,7 +24,10 @@ import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509KeyManager
 import javax.net.ssl.X509TrustManager
-import javax.security.auth.x500.X500Principal
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 
 /** כתיבה/קריאה מינימלית של protobuf – בלי ספריות חיצוניות. */
 object Pb {
@@ -107,48 +111,52 @@ object Pb {
     fun frame(msg: ByteArray): ByteArray = varint(msg.size.toLong()) + msg
 }
 
-/** תעודת לקוח עצמית ששמורה ב-Android Keystore (הטלוויזיה זוכרת אותה אחרי צימוד). */
+/** תעודת לקוח עצמית (נוצרת בתוכנה ונשמרת בקבצי האפליקציה; הטלוויזיה זוכרת אותה אחרי צימוד). */
 object Tls {
-    private const val ALIAS = "haier_remote_client"
+    private lateinit var dir: File
+    private var cert: X509Certificate? = null
+    private var priv: PrivateKey? = null
 
-    private fun ks(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    fun init(filesDir: File) {
+        dir = filesDir
+    }
 
+    @Synchronized
     fun ensureKey() {
-        if (ks().containsAlias(ALIAS)) return
+        if (cert != null && priv != null) return
+        val kf = File(dir, "client.pk8")
+        val cf = File(dir, "client.crt")
+        if (kf.exists() && cf.exists()) {
+            try {
+                priv = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(kf.readBytes()))
+                cert = CertificateFactory.getInstance("X.509")
+                    .generateCertificate(cf.inputStream()) as X509Certificate
+                return
+            } catch (_: Exception) {
+            }
+        }
+        val kp = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
         val now = System.currentTimeMillis()
-        val kpg = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore")
-        kpg.initialize(
-            KeyGenParameterSpec.Builder(
-                ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
-            )
-                .setKeySize(2048)
-                .setDigests(
-                    KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA1,
-                    KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA384,
-                    KeyProperties.DIGEST_SHA512
-                )
-                .setSignaturePaddings(
-                    KeyProperties.SIGNATURE_PADDING_RSA_PKCS1,
-                    KeyProperties.SIGNATURE_PADDING_RSA_PSS
-                )
-                .setCertificateSubject(X500Principal("CN=HaierRemote"))
-                .setCertificateSerialNumber(BigInteger.valueOf(now))
-                .setCertificateNotBefore(Date(now - 86_400_000L))
-                .setCertificateNotAfter(Date(now + 3_650L * 86_400_000L))
-                .build()
+        val name = X500Name("CN=HaierRemote")
+        val builder = JcaX509v3CertificateBuilder(
+            name, BigInteger.valueOf(now), Date(now - 86_400_000L),
+            Date(now + 3_650L * 86_400_000L), name, kp.public
         )
-        kpg.generateKeyPair()
+        val signer = JcaContentSignerBuilder("SHA256withRSA").build(kp.private)
+        val c = JcaX509CertificateConverter().getCertificate(builder.build(signer))
+        kf.writeBytes(kp.private.encoded)
+        cf.writeBytes(c.encoded)
+        priv = kp.private
+        cert = c
     }
 
     private class FixedKeyManager : X509KeyManager {
-        override fun getClientAliases(t: String?, i: Array<Principal>?): Array<String> = arrayOf(ALIAS)
-        override fun chooseClientAlias(k: Array<String>?, i: Array<Principal>?, s: Socket?): String = ALIAS
+        override fun getClientAliases(t: String?, i: Array<Principal>?): Array<String> = arrayOf("c")
+        override fun chooseClientAlias(k: Array<String>?, i: Array<Principal>?, s: Socket?): String = "c"
         override fun getServerAliases(t: String?, i: Array<Principal>?): Array<String>? = null
         override fun chooseServerAlias(t: String?, i: Array<Principal>?, s: Socket?): String? = null
-        override fun getCertificateChain(a: String?): Array<X509Certificate> =
-            arrayOf(ks().getCertificate(ALIAS) as X509Certificate)
-
-        override fun getPrivateKey(a: String?): PrivateKey = ks().getKey(ALIAS, null) as PrivateKey
+        override fun getCertificateChain(a: String?): Array<X509Certificate> = arrayOf(cert!!)
+        override fun getPrivateKey(a: String?): PrivateKey = priv!!
     }
 
     /**
@@ -179,7 +187,7 @@ object Tls {
 
     fun clientPub(): RSAPublicKey {
         ensureKey()
-        return (ks().getCertificate(ALIAS) as X509Certificate).publicKey as RSAPublicKey
+        return cert!!.publicKey as RSAPublicKey
     }
 }
 

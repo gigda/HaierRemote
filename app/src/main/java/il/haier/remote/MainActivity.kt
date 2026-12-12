@@ -186,6 +186,7 @@ class MainActivity : Activity() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Tls.init(filesDir)
         prefs = getSharedPreferences("haier", Context.MODE_PRIVATE)
         vib = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
