@@ -589,7 +589,11 @@ class MainActivity : Activity() {
 
     // ───────────────────────── הדלקה (Wake-on-LAN) ─────────────────────────
 
+    private var wakePending = false
+
     private fun wake() {
+        wakePending = true
+        offUntil = 0L
         val ip = currentIp()
         val mac = macEdit.text.toString().trim()
         val parts = mac.split(":", "-").filter { it.isNotEmpty() }
@@ -656,6 +660,10 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (client === c) {
                     setStatus(msg, ok)
+                    if (ok && wakePending) {
+                        wakePending = false
+                        Thread { try { c.key(KeyEvent.KEYCODE_WAKEUP) } catch (_: Exception) {} }.start()
+                    }
                     if (!ok) scheduleRetry()
                 }
             }
