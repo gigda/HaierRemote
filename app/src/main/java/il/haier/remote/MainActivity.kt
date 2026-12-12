@@ -327,6 +327,14 @@ class MainActivity : Activity() {
             )
         )
 
+        // FreeTV: מקרו – בית ואז ניווט בחצים עד האריח (המסלול נשמר, לחיצה ארוכה לעריכה)
+        val freeMacro = mkBtn("Free TV", 0xFFB5E61D.toInt(), 0xFF263238.toInt(), 28f) { runFreeMacro() }
+        freeMacro.setOnLongClickListener {
+            editFreeMacro()
+            true
+        }
+        root.addView(row(72, freeMacro))
+
         // בית / תפריט
         root.addView(
             row(
@@ -560,6 +568,53 @@ class MainActivity : Activity() {
             c.text(t)
         }
         if (enter) c.key(KeyEvent.KEYCODE_ENTER)
+    }
+
+    // ───────────────────────── FreeTV מקרו ─────────────────────────
+
+    private fun macroPath(): String = prefs.getString("free_macro", "") ?: ""
+
+    private fun runFreeMacro() {
+        val path = macroPath()
+        if (path.isEmpty()) {
+            toast("אין מסלול. לחיצה ארוכה על הכפתור להגדרה")
+            editFreeMacro()
+            return
+        }
+        if (client?.ready != true) {
+            toast("לא מחובר לטלוויזיה")
+            reconnectNow()
+            return
+        }
+        sendKey(KeyEvent.KEYCODE_HOME)
+        var t = 2000L
+        for (ch in path.uppercase()) {
+            val code = when (ch) {
+                'U' -> KeyEvent.KEYCODE_DPAD_UP
+                'D' -> KeyEvent.KEYCODE_DPAD_DOWN
+                'L' -> KeyEvent.KEYCODE_DPAD_LEFT
+                'R' -> KeyEvent.KEYCODE_DPAD_RIGHT
+                'O' -> KeyEvent.KEYCODE_DPAD_CENTER
+                else -> continue
+            }
+            handler.postDelayed({ client?.takeIf { it.ready }?.key(code) }, t)
+            t += 450
+        }
+    }
+
+    private fun editFreeMacro() {
+        val et = EditText(this).apply {
+            setText(macroPath())
+            hint = "למשל DDRRO"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("מסלול בחצים מדף הבית: U למעלה, D למטה, L שמאלה, R ימינה, O אישור")
+            .setView(et)
+            .setPositiveButton("שמור") { _, _ ->
+                prefs.edit().putString("free_macro", et.text.toString().trim()).apply()
+            }
+            .setNegativeButton("ביטול", null)
+            .show()
     }
 
     // ───────────────────────── FreeTV ─────────────────────────
