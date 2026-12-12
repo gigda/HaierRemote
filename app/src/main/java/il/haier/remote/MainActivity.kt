@@ -308,7 +308,7 @@ class MainActivity : Activity() {
         )
 
         // אפליקציות
-        val freeTv = mkBtn("FreeTV", 0xFF3F51B5.toInt(), size = 15f) {
+        val freeTv = mkBtn("Free TV", 0xFFB5E61D.toInt(), 0xFF263238.toInt(), 28f) {
             launchLink(prefs.getString("freetv_link", DEFAULT_FREETV_LINK) ?: DEFAULT_FREETV_LINK)
         }
         freeTv.setOnLongClickListener {
@@ -319,10 +319,10 @@ class MainActivity : Activity() {
             row(
                 46,
                 mkBtn("NETFLIX", Color.WHITE, 0xFFE50914.toInt(), 14f) { launchLink("https://www.netflix.com/") },
-                mkBtn("YouTube", Color.WHITE, 0xFF222222.toInt(), 14f) { launchLink("https://www.youtube.com/") },
-                freeTv
+                mkBtn("YouTube", Color.WHITE, 0xFF222222.toInt(), 14f) { launchLink("https://www.youtube.com/") }
             )
         )
+        root.addView(row(72, freeTv))
 
         // בית / תפריט
         root.addView(
