@@ -39,6 +39,7 @@ class MainActivity : Activity() {
 
     private var client: RemoteClient? = null
     private lateinit var ipEdit: EditText
+    private lateinit var macEdit: EditText
     private lateinit var statusView: TextView
     private lateinit var keepAliveBtn: Button
     private lateinit var dpadBox: LinearLayout
@@ -210,6 +211,19 @@ class MainActivity : Activity() {
         root.addView(ipEdit, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
             setMargins(dp(4), 0, dp(4), dp(4))
         })
+        macEdit = EditText(this).apply {
+            hint = "כתובת MAC להדלקה (AA:BB:CC:DD:EE:FF)"
+            setText(prefs.getString("mac", ""))
+            setHintTextColor(0xFF999999.toInt())
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            gravity = Gravity.CENTER
+            background = shape(0xFF2B2420.toInt(), 10)
+        }
+        root.addView(macEdit, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)).apply {
+            setMargins(dp(4), 0, dp(4), dp(4))
+        })
         root.addView(
             row(
                 44,
@@ -242,7 +256,9 @@ class MainActivity : Activity() {
         root.addView(
             row(
                 50,
-                keyBtn("POWER", KeyEvent.KEYCODE_POWER, cRed, size = 14f),
+                mkBtn("POWER", cRed, size = 14f) {
+                    if (client?.ready == true) sendKey(KeyEvent.KEYCODE_POWER) else wake()
+                },
                 keyBtn("🎤", KeyEvent.KEYCODE_ASSIST, size = 20f),
                 keyBtn("🔇", KeyEvent.KEYCODE_VOLUME_MUTE, size = 20f)
             )
@@ -535,6 +551,49 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("ביטול", null)
             .show()
+    }
+
+    // ───────────────────────── הדלקה (Wake-on-LAN) ─────────────────────────
+
+    private fun wake() {
+        val ip = currentIp()
+        val mac = macEdit.text.toString().trim()
+        val parts = mac.split(":", "-").filter { it.isNotEmpty() }
+        val b = try {
+            if (parts.size != 6) null else ByteArray(6) { parts[it].toInt(16).toByte() }
+        } catch (_: Exception) {
+            null
+        }
+        if (b == null) {
+            toast("הטלוויזיה כבויה. הכנס כתובת MAC תקינה כדי להדליק")
+            return
+        }
+        prefs.edit().putString("mac", mac).apply()
+        setStatus("שולח פקודת הדלקה…")
+        Thread {
+            try {
+                val pkt = ByteArray(6) { 0xFF.toByte() } + ByteArray(96) { b[it % 6] }
+                val targets = mutableListOf("255.255.255.255")
+                if (ip.count { it == '.' } == 3) {
+                    targets.add(ip.substringBeforeLast('.') + ".255")
+                    targets.add(ip)
+                }
+                java.net.DatagramSocket().use { sock ->
+                    sock.broadcast = true
+                    for (t in targets) for (port in intArrayOf(9, 7)) {
+                        sock.send(
+                            java.net.DatagramPacket(pkt, pkt.size, java.net.InetAddress.getByName(t), port)
+                        )
+                    }
+                }
+                runOnUiThread {
+                    setStatus("נשלחה פקודת הדלקה. מתחבר בעוד 20 שניות…")
+                    handler.postDelayed({ connect() }, 20000)
+                }
+            } catch (e: Exception) {
+                runOnUiThread { setStatus("ההדלקה נכשלה: ${e.javaClass.simpleName}", false) }
+            }
+        }.start()
     }
 
     // ───────────────────────── חיבור וצימוד ─────────────────────────
