@@ -572,7 +572,7 @@ class MainActivity : Activity() {
 
     // ───────────────────────── FreeTV מקרו ─────────────────────────
 
-    private fun macroPath(): String = prefs.getString("free_macro", "") ?: ""
+    private fun macroPath(): String = prefs.getString("free_macro", "DRO") ?: "DRO"
 
     private fun runFreeMacro() {
         val path = macroPath()
