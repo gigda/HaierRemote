@@ -285,7 +285,7 @@ class RemoteClient(private val host: String, private val onState: (Boolean, Stri
                 handle(Pb.parse(Pb.readFrame(ins)))
             }
         } catch (e: Exception) {
-            if (!closedByUs) onState(false, "לא מחובר. ודא שהטלוויזיה דולקת ושה-IP נכון; אם לא היה צימוד – לחץ \"צימוד\"")
+            if (!closedByUs) onState(false, "לא מחובר (${e.javaClass.simpleName}: ${e.message ?: ""}). מתחבר מחדש…")
         } finally {
             ready = false
         }
