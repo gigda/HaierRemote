@@ -113,13 +113,24 @@ class MainActivity : Activity() {
             c.key(code)
             return true
         }
-        toast("לא מחובר לטלוויזיה")
+        toast("לא מחובר לטלוויזיה – מנסה להתחבר…")
+        reconnectNow()
         return false
+    }
+
+    private var lastReconnect = 0L
+
+    private fun reconnectNow() {
+        val now = System.currentTimeMillis()
+        if (pairingActive || currentIp().isEmpty() || now - lastReconnect < 4000) return
+        lastReconnect = now
+        offUntil = 0L
+        connect()
     }
 
     private fun launchLink(link: String) {
         val c = client
-        if (c != null && c.ready) c.appLink(link) else toast("לא מחובר לטלוויזיה")
+        if (c != null && c.ready) c.appLink(link) else { toast("לא מחובר לטלוויזיה – מנסה להתחבר…"); reconnectNow() }
     }
 
     private fun mkBtn(
