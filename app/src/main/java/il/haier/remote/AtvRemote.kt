@@ -170,7 +170,7 @@ object Tls {
 
     fun connect(host: String, port: Int): SSLSocket {
         val plain = Socket()
-        plain.connect(InetSocketAddress(host, port), 5000)
+        plain.connect(InetSocketAddress(host, port), 8000)
         val s = factory().createSocket(plain, host, port, true) as SSLSocket
         s.useClientMode = true
         s.startHandshake()
@@ -277,7 +277,7 @@ class RemoteClient(private val host: String, private val onState: (Boolean, Stri
                 handle(Pb.parse(Pb.readFrame(ins)))
             }
         } catch (e: Exception) {
-            if (!closedByUs) onState(false, "לא מחובר (${e.javaClass.simpleName}). אם לא היה צימוד – לחץ \"צימוד\"")
+            if (!closedByUs) onState(false, "לא מחובר. ודא שהטלוויזיה דולקת ושה-IP נכון; אם לא היה צימוד – לחץ \"צימוד\"")
         } finally {
             ready = false
         }

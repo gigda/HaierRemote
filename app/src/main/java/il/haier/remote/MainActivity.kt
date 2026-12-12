@@ -226,7 +226,7 @@ class MainActivity : Activity() {
         root.addView(statusView)
 
         // תוספות
-        keepAliveBtn = mkBtn("עדיין כאן: כבוי", 0xFF455A64.toInt(), size = 13f) { toggleKeepAlive() }
+        keepAliveBtn = mkBtn("עדיין כאן ✗", 0xFF455A64.toInt(), size = 13f) { toggleKeepAlive() }
         padToggleBtn = mkBtn("מצב מגע", 0xFF455A64.toInt(), size = 13f) { togglePad() }
         root.addView(
             row(
@@ -241,7 +241,7 @@ class MainActivity : Activity() {
         root.addView(
             row(
                 50,
-                keyBtn("⏻", KeyEvent.KEYCODE_POWER, cRed, size = 22f),
+                keyBtn("POWER", KeyEvent.KEYCODE_POWER, cRed, size = 14f),
                 keyBtn("🎤", KeyEvent.KEYCODE_ASSIST, size = 20f),
                 keyBtn("🔇", KeyEvent.KEYCODE_VOLUME_MUTE, size = 20f)
             )
@@ -465,14 +465,14 @@ class MainActivity : Activity() {
         keepAliveOn = !keepAliveOn
         handler.removeCallbacks(keepAliveRunnable)
         if (keepAliveOn) {
-            keepAliveBtn.text = "עדיין כאן: פעיל"
+            keepAliveBtn.text = "עדיין כאן ✓"
             keepAliveBtn.background =
                 RippleDrawable(ColorStateList.valueOf(0x66FFFFFF), shape(0xFF2E7D32.toInt()), null)
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             handler.postDelayed(keepAliveRunnable, 60L * 60L * 1000L)
             toast("יישלח מקש חץ למעלה פעם בשעה. השאר את האפליקציה פתוחה")
         } else {
-            keepAliveBtn.text = "עדיין כאן: כבוי"
+            keepAliveBtn.text = "עדיין כאן ✗"
             keepAliveBtn.background =
                 RippleDrawable(ColorStateList.valueOf(0x66FFFFFF), shape(0xFF455A64.toInt()), null)
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -575,10 +575,15 @@ class MainActivity : Activity() {
                 p.begin()
                 runOnUiThread { askCode(p, ip) }
             } catch (e: Exception) {
-                runOnUiThread { setStatus("הצימוד נכשל: ${e.message ?: e.javaClass.simpleName}", false) }
+                runOnUiThread { setStatus(friendlyError(ip, e), false) }
             }
         }.start()
     }
+
+    private fun friendlyError(ip: String, e: Exception): String =
+        if (e is java.net.SocketTimeoutException || e is java.net.ConnectException || e is java.net.NoRouteToHostException)
+            "אין תגובה מ-$ip בפורט הצימוד. ודא שהטלוויזיה דולקת (לא בהמתנה), ושהכתובת נכונה – לחץ \"חפש\""
+        else "הצימוד נכשל: ${e.javaClass.simpleName}"
 
     private fun askCode(p: Pairing, ip: String) {
         setStatus("הקלד את הקוד שמוצג על המסך")
