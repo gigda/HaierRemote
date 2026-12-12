@@ -47,8 +47,9 @@ class MainActivity : Activity() {
     private lateinit var padToggleBtn: Button
     private var padMode = false
     private var pairingActive = false
+    private var offUntil = 0L
     private val retryRunnable = Runnable {
-        if (client?.ready != true && !pairingActive && currentIp().isNotEmpty()) connect()
+        if (client?.ready != true && !pairingActive && currentIp().isNotEmpty() && System.currentTimeMillis() > offUntil) connect()
     }
 
     private fun scheduleRetry() {
@@ -262,21 +263,12 @@ class MainActivity : Activity() {
             )
         )
 
-        root.addView(
-            row(
-                40,
-                mkBtn("הדלק (WAKEUP)", 0xFF2E7D32.toInt(), size = 11f) { sendKey(KeyEvent.KEYCODE_WAKEUP) },
-                mkBtn("כבה (SLEEP)", 0xFF8D3B3B.toInt(), size = 11f) { sendKey(KeyEvent.KEYCODE_SLEEP) },
-                mkBtn("הדלק ברשת (WoL)", 0xFF455A64.toInt(), size = 11f) { wake() }
-            )
-        )
-
         // ── השלט ──
         root.addView(
             row(
                 50,
                 mkBtn("POWER", cRed, size = 14f) {
-                    if (client?.ready == true) sendKey(KeyEvent.KEYCODE_POWER) else wake()
+                    if (client?.ready == true) powerOff() else wake()
                 },
                 keyBtn("🎤", KeyEvent.KEYCODE_ASSIST, size = 20f),
                 keyBtn("🔇", KeyEvent.KEYCODE_VOLUME_MUTE, size = 20f)
@@ -423,7 +415,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (client?.ready != true && !pairingActive && currentIp().isNotEmpty() && ::ipEdit.isInitialized) connect()
+        if (client?.ready != true && !pairingActive && ::ipEdit.isInitialized && currentIp().isNotEmpty() && System.currentTimeMillis() > offUntil) connect()
     }
 
     override fun onDestroy() {
@@ -575,6 +567,17 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("ביטול", null)
             .show()
+    }
+
+    /** כיבוי: שולח כיבוי ואז מנתק, כך שהלחיצה הבאה על POWER תדליק ברשת (WoL). */
+    private fun powerOff() {
+        offUntil = System.currentTimeMillis() + 60_000
+        sendKey(KeyEvent.KEYCODE_POWER)
+        setStatus("הטלוויזיה כבתה. לחיצה על POWER תדליק אותה")
+        handler.postDelayed({
+            client?.close()
+            client = null
+        }, 2500)
     }
 
     // ───────────────────────── הדלקה (Wake-on-LAN) ─────────────────────────
