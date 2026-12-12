@@ -321,7 +321,7 @@ class MainActivity : Activity() {
         // אפליקציות
         val freeTv = mkBtn("Free TV", 0xFFB5E61D.toInt(), 0xFF263238.toInt(), 28f) {
             val saved = prefs.getString("freetv_link", DEFAULT_FREETV_LINK) ?: DEFAULT_FREETV_LINK
-            launchLink(if (saved.isBlank() || saved.startsWith("https://freetv.tv")) DEFAULT_FREETV_LINK else saved)
+            launchLink(if (saved.isBlank() || saved.startsWith("https://freetv.tv") || saved.startsWith("market://")) DEFAULT_FREETV_LINK else saved)
         }
         freeTv.setOnLongClickListener {
             editFreeTvLink()
@@ -820,6 +820,6 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val DEFAULT_FREETV_LINK = "market://launch?id=tv.freetv.androidtv"
+        private const val DEFAULT_FREETV_LINK = "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LEANBACK_LAUNCHER;package=tv.freetv.androidtv;end"
     }
 }
