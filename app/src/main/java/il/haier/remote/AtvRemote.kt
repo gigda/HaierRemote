@@ -276,7 +276,11 @@ class RemoteClient(private val host: String, private val onState: (Boolean, Stri
         Thread { run() }.start()
     }
 
+    private val seen = StringBuilder()
+    private var t0 = 0L
+
     private fun run() {
+        t0 = System.currentTimeMillis()
         try {
             val s = Tls.connect(host, 6466)
             sock = s
@@ -285,13 +289,15 @@ class RemoteClient(private val host: String, private val onState: (Boolean, Stri
                 handle(Pb.parse(Pb.readFrame(ins)))
             }
         } catch (e: Exception) {
-            if (!closedByUs) onState(false, "לא מחובר (${e.javaClass.simpleName}: ${e.message ?: ""}). מתחבר מחדש…")
+            if (!closedByUs) onState(false, "לא מחובר (${e.javaClass.simpleName}) אחרי ${(System.currentTimeMillis() - t0) / 1000}ש׳, התקבל: ${seen.toString().trim()}. מתחבר מחדש…")
         } finally {
             ready = false
         }
     }
 
     private fun handle(m: Map<Int, List<Any>>) {
+        seen.append(m.keys.joinToString("+")).append(' ')
+        if (seen.length > 60) seen.delete(0, seen.length - 60)
         if (m.containsKey(1)) {
             val info = Pb.str(1, "HaierRemote") + Pb.str(2, "Android") + Pb.int(3, 1) +
                 Pb.str(4, "1") + Pb.str(5, "il.haier.remote") + Pb.str(6, "1.0")
