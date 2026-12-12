@@ -46,6 +46,16 @@ class MainActivity : Activity() {
     private lateinit var padView: View
     private lateinit var padToggleBtn: Button
     private var padMode = false
+    private var pairingActive = false
+    private val retryRunnable = Runnable {
+        if (client?.ready != true && !pairingActive && currentIp().isNotEmpty()) connect()
+    }
+
+    private fun scheduleRetry() {
+        handler.removeCallbacks(retryRunnable)
+        handler.postDelayed(retryRunnable, 10_000)
+    }
+
     private var keepAliveOn = false
 
     private val cBg = 0xFF3B322E.toInt()
@@ -402,6 +412,11 @@ class MainActivity : Activity() {
         if (ip.isNotEmpty()) connect()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (client?.ready != true && !pairingActive && currentIp().isNotEmpty() && ::ipEdit.isInitialized) connect()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         client?.close()
@@ -610,7 +625,15 @@ class MainActivity : Activity() {
         client?.close()
         client = null
         setStatus("מתחבר…")
-        val c = RemoteClient(ip) { ok, msg -> runOnUiThread { setStatus(msg, ok) } }
+        lateinit var c: RemoteClient
+        c = RemoteClient(ip) { ok, msg ->
+            runOnUiThread {
+                if (client === c) {
+                    setStatus(msg, ok)
+                    if (!ok) scheduleRetry()
+                }
+            }
+        }
         client = c
         c.connect()
     }
@@ -624,6 +647,7 @@ class MainActivity : Activity() {
         prefs.edit().putString("ip", ip).apply()
         client?.close()
         client = null
+        pairingActive = true
         setStatus("מתחיל צימוד…")
         Thread {
             try {
@@ -631,7 +655,7 @@ class MainActivity : Activity() {
                 p.begin()
                 runOnUiThread { askCode(p, ip) }
             } catch (e: Exception) {
-                runOnUiThread { setStatus(friendlyError(ip, e), false) }
+                runOnUiThread { pairingActive = false; setStatus(friendlyError(ip, e), false) }
             }
         }.start()
     }
@@ -664,6 +688,7 @@ class MainActivity : Activity() {
                         false
                     }
                     runOnUiThread {
+                        pairingActive = false
                         if (ok) {
                             prefs.edit().putString("paired", ip).apply()
                             toast("הצימוד הצליח")
@@ -675,7 +700,7 @@ class MainActivity : Activity() {
                     }
                 }.start()
             }
-            .setNegativeButton("ביטול") { _, _ -> p.close(); setStatus("הצימוד בוטל") }
+            .setNegativeButton("ביטול") { _, _ -> p.close(); pairingActive = false; setStatus("הצימוד בוטל") }
             .show()
     }
 
