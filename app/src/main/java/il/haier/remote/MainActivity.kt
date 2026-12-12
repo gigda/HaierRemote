@@ -614,15 +614,22 @@ class MainActivity : Activity() {
                 }
                 java.net.DatagramSocket().use { sock ->
                     sock.broadcast = true
-                    for (t in targets) for (port in intArrayOf(9, 7)) {
-                        sock.send(
-                            java.net.DatagramPacket(pkt, pkt.size, java.net.InetAddress.getByName(t), port)
-                        )
+                    // שולח בסבבים במשך ~12 שניות, כי מיד אחרי כיבוי הטלוויזיה עדיין לא מקשיבה
+                    for (round in 0 until 8) {
+                        for (t in targets) for (port in intArrayOf(9, 7)) {
+                            try {
+                                sock.send(
+                                    java.net.DatagramPacket(pkt, pkt.size, java.net.InetAddress.getByName(t), port)
+                                )
+                            } catch (_: Exception) {
+                            }
+                        }
+                        Thread.sleep(1500)
                     }
                 }
                 runOnUiThread {
-                    setStatus("נשלחה פקודת הדלקה. מתחבר בעוד 20 שניות…")
-                    handler.postDelayed({ connect() }, 20000)
+                    setStatus("נשלחה פקודת הדלקה. מתחבר בעוד 10 שניות…")
+                    handler.postDelayed({ connect() }, 10000)
                 }
             } catch (e: Exception) {
                 runOnUiThread { setStatus("ההדלקה נכשלה: ${e.javaClass.simpleName}", false) }
