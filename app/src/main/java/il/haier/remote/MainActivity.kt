@@ -399,7 +399,7 @@ class MainActivity : Activity() {
         })
 
         val ip = prefs.getString("ip", "") ?: ""
-        if (ip.isNotEmpty() && prefs.getString("paired", "") == ip) connect()
+        if (ip.isNotEmpty()) connect()
     }
 
     override fun onDestroy() {
@@ -609,10 +609,6 @@ class MainActivity : Activity() {
         prefs.edit().putString("ip", ip).apply()
         client?.close()
         client = null
-        if (prefs.getString("paired", "") != ip) {
-            startPairing()
-            return
-        }
         setStatus("מתחבר…")
         val c = RemoteClient(ip) { ok, msg -> runOnUiThread { setStatus(msg, ok) } }
         client = c
@@ -625,7 +621,7 @@ class MainActivity : Activity() {
             toast("הכנס כתובת IP או לחץ \"חפש\"")
             return
         }
-        prefs.edit().putString("ip", ip).putString("paired", "").apply()
+        prefs.edit().putString("ip", ip).apply()
         client?.close()
         client = null
         setStatus("מתחיל צימוד…")
